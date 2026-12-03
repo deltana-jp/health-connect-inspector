@@ -1,0 +1,111 @@
+<resources>
+    <!-- 権限の説明 -->
+    <string name="rationale_title">健康データの利用方法</string>
+    <string name="rationale_body">HC Inspector は Health Connect の生レコード、フィールド、メタデータを端末上で調査するための読み取り専用の開発者ツールです。読み取ったデータは端末内のみで処理し、自動的に外部へ送信することはありません。端末外へ出るのは、利用者が自分でコピー・保存・共有した場合に限られます。</string>
+
+    <!-- 共通の操作 -->
+    <string name="action_back">戻る</string>
+    <string name="action_refresh">再読み込み</string>
+    <string name="action_export">エクスポート</string>
+    <string name="action_run_probe">プローブを実行</string>
+    <string name="action_copy_record">レコードを JSON でコピー</string>
+    <string name="action_copy_text">テキストでコピー</string>
+    <string name="action_copy_field">フィールドをコピー</string>
+    <string name="action_expand">展開</string>
+    <string name="action_collapse">折りたたむ</string>
+
+    <!-- 共通のラベルと通知 -->
+    <string name="count_of_total">%1$d / %2$d</string>
+    <string name="value_unknown">不明</string>
+    <string name="label_experimental">試験運用</string>
+    <string name="error_with_detail">エラー: %1$s</string>
+    <string name="copied_to_clipboard">クリップボードにコピーしました</string>
+    <string name="status_granted">許可済み</string>
+    <string name="status_not_granted">未許可</string>
+
+    <!-- エクスポート -->
+    <string name="export_save_as">%1$s で保存</string>
+    <string name="export_share_as">%1$s で共有</string>
+    <string name="export_saved">エクスポートを保存しました</string>
+    <string name="export_failed">エクスポートに失敗しました: %1$s</string>
+    <string name="export_share_title">エクスポートを共有</string>
+
+    <!-- SDK の状態 -->
+    <string name="sdk_status_available">利用可能</string>
+    <string name="sdk_status_update_required">要更新</string>
+    <string name="sdk_status_unavailable">利用不可</string>
+    <string name="sdk_status_unknown">不明</string>
+    <string name="sdk_status_checking">確認中…</string>
+
+    <!-- Record のカテゴリ -->
+    <string name="category_activity">アクティビティ</string>
+    <string name="category_body">身体測定</string>
+    <string name="category_vitals">バイタル</string>
+    <string name="category_sleep">睡眠</string>
+    <string name="category_nutrition">栄養</string>
+    <string name="category_cycle">周期記録</string>
+    <string name="category_wellness">ウェルネス</string>
+
+    <!-- ホーム -->
+    <string name="home_sdk_status">Health Connect SDK</string>
+    <string name="home_provider">プロバイダー</string>
+    <string name="home_provider_builtin">プロバイダー APK なし (Android 14 以降はプラットフォームに内蔵)</string>
+    <string name="home_provider_version">バージョン %1$s</string>
+    <string name="home_copy_provider">プロバイダー情報をコピー</string>
+    <string name="home_granted_permissions">付与済みの権限</string>
+    <plurals name="home_catalog_description">
+        <item quantity="other">全 %1$d 種類の Record 型について、データの有無・最新時刻・提供元を調べます</item>
+    </plurals>
+    <string name="home_permissions_description">読み取り権限を確認・リクエストします</string>
+    <string name="home_open_settings">Health Connect の設定を開く</string>
+    <string name="home_settings_unavailable">この端末では Health Connect の設定を開けません</string>
+    <string name="home_read_only_note">読み取り専用です。コピー・保存・共有をしない限り、データが端末の外に出ることはありません。</string>
+
+    <!-- 権限 -->
+    <string name="permissions_title">権限</string>
+    <string name="permissions_request_all">すべての読み取り権限をリクエスト</string>
+    <string name="permissions_special">特殊権限</string>
+    <string name="permission_history_title">過去データの読み取り</string>
+    <string name="permission_history_description">30 日より前のデータを読み取る</string>
+    <string name="permission_background_title">バックグラウンド読み取り</string>
+    <string name="permission_background_description">バックグラウンドでデータを読み取る</string>
+
+    <!-- カタログ -->
+    <string name="catalog_title">Record 型カタログ</string>
+    <plurals name="catalog_subtitle">
+        <item quantity="other">%1$d 種類</item>
+    </plurals>
+    <string name="catalog_probing">プローブ中…</string>
+    <string name="catalog_probing_progress">プローブ中… %1$d / %2$d</string>
+    <string name="catalog_stat_probed">プローブ済み</string>
+    <string name="catalog_stat_has_data">データあり</string>
+    <string name="catalog_stat_empty">空</string>
+    <string name="catalog_stat_errors">エラー</string>
+    <string name="catalog_latest">最新: %1$s</string>
+    <string name="catalog_copy_probe">プローブ結果をコピー</string>
+    <string name="probe_not_probed">未プローブ</string>
+    <string name="probe_no_permission">権限なし</string>
+    <string name="probe_empty">データなし</string>
+    <string name="probe_has_data">データあり</string>
+    <string name="probe_error">エラー</string>
+
+    <!-- レコード一覧 -->
+    <string name="range_24h">24時間</string>
+    <string name="range_7d">7日</string>
+    <string name="range_30d">30日</string>
+    <string name="range_all">全期間</string>
+    <string name="records_all_origins">すべての提供元</string>
+    <plurals name="records_count">
+        <item quantity="other">%1$d 件</item>
+    </plurals>
+    <string name="records_more_available">続きあり</string>
+    <string name="records_load_more">さらに読み込む</string>
+    <string name="records_export_loaded_only">エクスポートの対象は読み込み済みのレコードだけです。</string>
+    <string name="records_empty">この期間のレコードはありません。</string>
+    <string name="records_unknown_type">不明な Record 型: %1$s</string>
+    <string name="records_no_time">(時刻なし)</string>
+    <string name="records_tap_to_copy_hint">フィールドをタップしてコピー</string>
+    <string name="copy_failed">クリップボードにコピーできませんでした</string>
+    <string name="copy_too_large">データが大きすぎてコピーできません。エクスポートを使ってください。</string>
+    <string name="export_retry_required">エクスポート用データがクリアされました。もう一度保存してください。</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deep slate-teal backdrop with a faint inspection grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF0B1D26"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF0F3A4A"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M18,0V108M30,0V108M42,0V108M54,0V108M66,0V108M78,0V108M90,0V108M0,18H108M0,30H108M0,42H108M0,54H108M0,66H108M0,78H108M0,90H108"
+        android:strokeWidth="0.6"
+        android:strokeColor="#14FFFFFF" />
+</vector>

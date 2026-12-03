@@ -1,0 +1,116 @@
+<resources>
+    <string name="app_name" translatable="false">HC Inspector</string>
+
+    <!-- Permissions rationale -->
+    <string name="rationale_title">How Health Data Is Used</string>
+    <string name="rationale_body">HC Inspector is a read-only developer tool for inspecting Health Connect records, fields, and metadata directly on your device. All data is processed locally and is never transmitted externally unless you explicitly copy, save, or share it.</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_export">Export</string>
+    <string name="action_run_probe">Run probe</string>
+    <string name="action_copy_record">Copy record as JSON</string>
+    <string name="action_copy_text">Copy as text</string>
+    <string name="action_copy_field">Copy field</string>
+    <string name="action_expand">Expand</string>
+    <string name="action_collapse">Collapse</string>
+
+    <!-- Common labels and feedback -->
+    <string name="count_of_total">%1$d / %2$d</string>
+    <string name="value_unknown">unknown</string>
+    <string name="label_experimental">Experimental</string>
+    <string name="error_with_detail">Error: %1$s</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="status_granted">Granted</string>
+    <string name="status_not_granted">Not granted</string>
+
+    <!-- Export -->
+    <string name="export_save_as">Save as %1$s</string>
+    <string name="export_share_as">Share as %1$s</string>
+    <string name="export_saved">Export saved</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="export_share_title">Share export</string>
+
+    <!-- SDK status -->
+    <string name="sdk_status_available">Available</string>
+    <string name="sdk_status_update_required">Update required</string>
+    <string name="sdk_status_unavailable">Unavailable</string>
+    <string name="sdk_status_unknown">Unknown</string>
+    <string name="sdk_status_checking">Checking…</string>
+
+    <!-- Record categories -->
+    <string name="category_activity">Activity</string>
+    <string name="category_body">Body measurements</string>
+    <string name="category_vitals">Vitals</string>
+    <string name="category_sleep">Sleep</string>
+    <string name="category_nutrition">Nutrition</string>
+    <string name="category_cycle">Cycle tracking</string>
+    <string name="category_wellness">Wellness</string>
+
+    <!-- Home -->
+    <string name="home_sdk_status">Health Connect SDK</string>
+    <string name="home_provider">Provider</string>
+    <string name="home_provider_builtin">No provider APK found (built into the platform on Android 14+)</string>
+    <string name="home_provider_version">Version %1$s</string>
+    <string name="home_copy_provider">Copy provider info</string>
+    <string name="home_granted_permissions">Granted permissions</string>
+    <plurals name="home_catalog_description">
+        <item quantity="one">Probe %1$d record type for data, latest timestamps, and origins</item>
+        <item quantity="other">Probe all %1$d record types for data, latest timestamps, and origins</item>
+    </plurals>
+    <string name="home_permissions_description">Review and request read permissions</string>
+    <string name="home_open_settings">Open Health Connect settings</string>
+    <string name="home_settings_unavailable">Health Connect settings are not available on this device</string>
+    <string name="home_read_only_note">Read-only by design. Data never leaves this device unless you copy, save, or share it.</string>
+
+    <!-- Permissions -->
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_request_all">Request all read permissions</string>
+    <string name="permissions_special">Special permissions</string>
+    <string name="permission_history_title">Historical data</string>
+    <string name="permission_history_description">Read data older than 30 days</string>
+    <string name="permission_background_title">Background read</string>
+    <string name="permission_background_description">Read data while the app is in the background</string>
+
+    <!-- Catalog -->
+    <string name="catalog_title">Record catalog</string>
+    <plurals name="catalog_subtitle">
+        <item quantity="one">%1$d record type</item>
+        <item quantity="other">%1$d record types</item>
+    </plurals>
+    <string name="catalog_probing">Probing…</string>
+    <string name="catalog_probing_progress">Probing %1$d / %2$d…</string>
+    <string name="catalog_stat_probed">Probed</string>
+    <string name="catalog_stat_has_data">Has data</string>
+    <string name="catalog_stat_empty">Empty</string>
+    <string name="catalog_stat_errors">Errors</string>
+    <string name="catalog_latest">Latest: %1$s</string>
+    <string name="catalog_copy_probe">Copy probe result</string>
+    <string name="probe_not_probed">Not probed</string>
+    <string name="probe_no_permission">No permission</string>
+    <string name="probe_empty">No data</string>
+    <string name="probe_has_data">Has data</string>
+    <string name="probe_error">Error</string>
+
+    <!-- Record list -->
+    <string name="range_24h">24 hours</string>
+    <string name="range_7d">7 days</string>
+    <string name="range_30d">30 days</string>
+    <string name="range_all">All time</string>
+    <string name="records_all_origins">All origins</string>
+    <plurals name="records_count">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
+    </plurals>
+    <string name="records_more_available">More available</string>
+    <string name="records_load_more">Load more</string>
+    <string name="records_export_loaded_only">Export includes only the records loaded so far.</string>
+    <string name="records_empty">No records in this period.</string>
+    <string name="records_unknown_type">Unknown record type: %1$s</string>
+    <string name="records_no_time">(no timestamp)</string>
+    <string name="records_tap_to_copy_hint">Tap a field to copy its value.</string>
+    <string name="copy_failed">Could not copy to clipboard</string>
+    <string name="copy_too_large">Too large to copy. Use Export instead.</string>
+    <string name="export_retry_required">Export data was cleared. Please try saving again.</string>
+</resources>
