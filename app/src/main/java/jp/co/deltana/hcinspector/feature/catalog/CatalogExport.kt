@@ -9,7 +9,7 @@ import java.time.Instant
 data class CatalogEntry(
     val info: RecordType,
     val result: ProbeResult?,
-    val probedAt: Instant? = null,
+    val probedAt: Instant?,
 )
 
 /** Converts catalog probe results to JSON / CSV. */

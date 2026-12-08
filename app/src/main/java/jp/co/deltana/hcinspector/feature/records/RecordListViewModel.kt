@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
+data class FetchedRecord(val record: Record, val fetchedAt: Instant)
+
 enum class RangePreset(@param:StringRes val labelRes: Int) {
     H24(R.string.range_24h),
     D7(R.string.range_7d),
@@ -41,19 +43,18 @@ class RecordListViewModel(
 
     data class UiState(
         val preset: RangePreset = RangePreset.D7,
-        val records: List<Record> = emptyList(),
+        val records: List<FetchedRecord> = emptyList(),
         val nextPageToken: String? = null,
         val loading: Boolean = false,
         val error: String? = null,
         val originFilter: String? = null,
-        val fetchedAt: Instant? = null,
     ) {
         val origins: List<String>
-            get() = records.map { it.metadata.dataOrigin.packageName }.distinct().sorted()
+            get() = records.map { it.record.metadata.dataOrigin.packageName }.distinct().sorted()
 
-        val visibleRecords: List<Record>
+        val visibleRecords: List<FetchedRecord>
             get() = originFilter?.let { origin ->
-                records.filter { it.metadata.dataOrigin.packageName == origin }
+                records.filter { it.record.metadata.dataOrigin.packageName == origin }
             } ?: records
     }
 
@@ -79,7 +80,7 @@ class RecordListViewModel(
         val range = _state.value.preset.toFilter(now())
         timeRange = range
         _state.update {
-            it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null, fetchedAt = null)
+            it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null)
         }
         load(range, token = null)
     }
@@ -101,12 +102,12 @@ class RecordListViewModel(
             result.fold(
                 onSuccess = { page ->
                     val fetchedAt = now()
+                    val fetchedRecords = page.records.map { FetchedRecord(it, fetchedAt) }
                     _state.update { current ->
                         current.copy(
-                            records = if (token == null) page.records else current.records + page.records,
+                            records = if (token == null) fetchedRecords else current.records + fetchedRecords,
                             nextPageToken = page.nextPageToken,
                             loading = false,
-                            fetchedAt = fetchedAt,
                         )
                     }
                 },

@@ -114,7 +114,7 @@ class RecordListViewModelTest {
         val first = recordFrom(10, "com.example.z")
         val second = recordFrom(20, "com.example.a")
         val third = recordFrom(30, "com.example.z")
-        val allRecords = listOf(first, second, third)
+        val allRecords = listOf(first, second, third).map { FetchedRecord(it, now) }
         val origins = listOf("com.example.a", "com.example.z")
         runCurrent()
         healthConnect.requests.single().complete(first, second, third)
@@ -125,7 +125,7 @@ class RecordListViewModelTest {
 
         vm.setOriginFilter("com.example.z")
 
-        assertEquals(listOf(first, third), vm.state.value.visibleRecords)
+        assertEquals(listOf(FetchedRecord(first, now), FetchedRecord(third, now)), vm.state.value.visibleRecords)
         assertEquals(origins, vm.state.value.origins)
         assertEquals(allRecords, vm.state.value.records)
 
@@ -155,8 +155,7 @@ class RecordListViewModelTest {
         runCurrent()
 
         assertEquals(RangePreset.D30, vm.state.value.preset)
-        assertEquals(listOf(expected), vm.state.value.records)
-        assertEquals(fetchedAt, vm.state.value.fetchedAt)
+        assertEquals(listOf(FetchedRecord(expected, fetchedAt)), vm.state.value.records)
         assertFalse(vm.state.value.loading)
     }
 
@@ -166,13 +165,14 @@ class RecordListViewModelTest {
         var current = now
         val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { current }
         runCurrent()
-        assertNull(vm.state.value.fetchedAt)
+        assertTrue(vm.state.value.records.isEmpty())
         val first = record(1)
         val firstFetchedAt = now.plusSeconds(5)
         current = firstFetchedAt
         healthConnect.requests[0].complete(first, next = "page2")
         runCurrent()
-        assertEquals(firstFetchedAt, vm.state.value.fetchedAt)
+        val firstEntry = FetchedRecord(first, firstFetchedAt)
+        assertEquals(listOf(firstEntry), vm.state.value.records)
 
         current = now.plusSeconds(3600)
         vm.loadMore()
@@ -181,7 +181,7 @@ class RecordListViewModelTest {
         assertEquals(2, healthConnect.requests.size)
         assertSame(healthConnect.requests[0].range, healthConnect.requests[1].range)
         assertEquals("page2", healthConnect.requests[1].token)
-        assertEquals(firstFetchedAt, vm.state.value.fetchedAt)
+        assertEquals(listOf(firstEntry), vm.state.value.records)
 
         val second = record(2)
         val secondFetchedAt = current.plusSeconds(5)
@@ -189,9 +189,69 @@ class RecordListViewModelTest {
         healthConnect.requests[1].complete(second)
         runCurrent()
 
-        assertEquals(listOf(first, second), vm.state.value.records)
+        assertEquals(listOf(firstEntry, FetchedRecord(second, secondFetchedAt)), vm.state.value.records)
         assertNull(vm.state.value.nextPageToken)
-        assertEquals(secondFetchedAt, vm.state.value.fetchedAt)
+    }
+
+    @Test
+    fun `exports retain each page's fetch time before and after origin filtering`() = runTest(dispatcher) {
+        val healthConnect = FakeHealthConnect()
+        val firstFetchedAt = now.plusSeconds(3600)
+        val secondFetchedAt = firstFetchedAt.plusSeconds(3600)
+        val clock = listOf(now, firstFetchedAt, secondFetchedAt).iterator()
+        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { clock.next() }
+        val first = recordFrom(10, "com.example.a")
+        val excluded = recordFrom(20, "com.example.b")
+        val second = recordFrom(30, "com.example.a")
+
+        runCurrent()
+        healthConnect.requests[0].complete(first, excluded, next = "page2")
+        runCurrent()
+        vm.loadMore()
+        runCurrent()
+        healthConnect.requests[1].complete(second)
+        runCurrent()
+
+        val firstEntry = FetchedRecord(first, firstFetchedAt)
+        val excludedEntry = FetchedRecord(excluded, firstFetchedAt)
+        val secondEntry = FetchedRecord(second, secondFetchedAt)
+        assertEquals(listOf(firstEntry, excludedEntry, secondEntry), vm.state.value.records)
+        val exportedAt = secondFetchedAt.plusSeconds(60)
+        assertExportTimes(
+            vm.state.value.visibleRecords,
+            exportedAt,
+            10L to firstFetchedAt,
+            20L to firstFetchedAt,
+            30L to secondFetchedAt,
+        )
+
+        vm.setOriginFilter("com.example.a")
+
+        assertEquals(listOf(firstEntry, secondEntry), vm.state.value.visibleRecords)
+        assertExportTimes(vm.state.value.visibleRecords, exportedAt, 10L to firstFetchedAt, 30L to secondFetchedAt)
+    }
+
+    private fun assertExportTimes(
+        records: List<FetchedRecord>,
+        exportedAt: Instant,
+        vararg expected: Pair<Long, Instant>,
+    ) {
+        val json = RecordExport.recordsToJson("Steps", records, exportedAt)
+        val jsonFields = json.lineSequence().filter {
+            it.startsWith("      \"count\":") || it.startsWith("      \"fetchedAt\":")
+        }.toList()
+        assertEquals(expected.flatMap { (count, time) ->
+            listOf("      \"count\": $count,", "      \"fetchedAt\": \"$time\"")
+        }, jsonFields)
+
+        val csvRows = RecordExport.recordsToCsv(records).removeSuffix("\r\n").split("\r\n")
+        val header = csvRows.first().split(",")
+        assertEquals("fetchedAt", header.last())
+        val countIndex = header.indexOf("count")
+        assertEquals(expected.map { (count, time) -> count.toString() to time.toString() }, csvRows.drop(1).map { row ->
+            val fields = row.split(",")
+            fields[countIndex] to fields.last()
+        })
     }
 
     @Test
@@ -205,7 +265,7 @@ class RecordListViewModelTest {
         runCurrent()
 
         vm.setPreset(RangePreset.H24)
-        assertNull(vm.state.value.fetchedAt)
+        assertTrue(vm.state.value.records.isEmpty())
         runCurrent()
         healthConnect.requests[1].continuation.resumeWithException(IllegalStateException("Previous page request failed"))
         runCurrent()
@@ -213,12 +273,11 @@ class RecordListViewModelTest {
         assertTrue(vm.state.value.loading)
         assertNull(vm.state.value.error)
         assertTrue(vm.state.value.records.isEmpty())
-        assertNull(vm.state.value.fetchedAt)
 
         val expected = record(24)
         healthConnect.requests[2].complete(expected)
         runCurrent()
-        assertEquals(listOf(expected), vm.state.value.records)
+        assertEquals(listOf(FetchedRecord(expected, now)), vm.state.value.records)
     }
 
     @Test
@@ -227,7 +286,8 @@ class RecordListViewModelTest {
         var current = now
         val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { current }
         runCurrent()
-        healthConnect.requests[0].complete(record(1), next = "page2")
+        val first = record(1)
+        healthConnect.requests[0].complete(first, next = "page2")
         runCurrent()
         vm.loadMore()
         runCurrent()
@@ -237,35 +297,37 @@ class RecordListViewModelTest {
 
         assertFalse(vm.state.value.loading)
         assertNotNull(vm.state.value.error)
-        assertEquals(now, vm.state.value.fetchedAt)
+        val firstEntry = FetchedRecord(first, now)
+        assertEquals(listOf(firstEntry), vm.state.value.records)
 
         vm.loadMore()
         runCurrent()
         assertEquals("page2", healthConnect.requests[2].token)
-        healthConnect.requests[2].complete(record(2))
+        val second = record(2)
+        healthConnect.requests[2].complete(second)
         runCurrent()
 
-        assertEquals(2, vm.state.value.records.size)
+        assertEquals(listOf(firstEntry, FetchedRecord(second, current)), vm.state.value.records)
         assertNull(vm.state.value.error)
-        assertEquals(current, vm.state.value.fetchedAt)
     }
 
     @Test
-    fun `refresh clears the fetch time even if the first page fails`() = runTest(dispatcher) {
+    fun `refresh clears fetched records even if the first page fails`() = runTest(dispatcher) {
         val healthConnect = FakeHealthConnect()
         val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { now }
         runCurrent()
-        healthConnect.requests[0].complete()
+        val first = record(1)
+        healthConnect.requests[0].complete(first)
         runCurrent()
-        assertEquals(now, vm.state.value.fetchedAt)
+        assertEquals(listOf(FetchedRecord(first, now)), vm.state.value.records)
 
         vm.loadFirst()
-        assertNull(vm.state.value.fetchedAt)
+        assertTrue(vm.state.value.records.isEmpty())
         runCurrent()
         healthConnect.requests[1].continuation.resumeWithException(IllegalStateException("Refresh failed"))
         runCurrent()
 
         assertNotNull(vm.state.value.error)
-        assertNull(vm.state.value.fetchedAt)
+        assertTrue(vm.state.value.records.isEmpty())
     }
 }

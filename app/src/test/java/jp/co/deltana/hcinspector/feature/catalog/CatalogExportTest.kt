@@ -23,7 +23,7 @@ class CatalogExportTest {
             ProbeResult.Error("RemoteException: bad, \"quoted\""),
             probedAt,
         ),
-        CatalogEntry(RecordTypes.find("Weight")!!, null),
+        CatalogEntry(RecordTypes.find("Weight")!!, result = null, probedAt = null),
         CatalogEntry(RecordTypes.find("Height")!!, ProbeResult.NoPermission, probedAt),
         CatalogEntry(RecordTypes.find("Distance")!!, ProbeResult.Empty, probedAt),
         CatalogEntry(RecordTypes.find("MindfulnessSession")!!, ProbeResult.HasData(null, "com.x"), probedAt),
