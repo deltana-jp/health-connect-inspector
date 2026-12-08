@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
+data class FetchedRecord(val record: Record, val fetchedAt: Instant)
+
 enum class RangePreset(@param:StringRes val labelRes: Int) {
     H24(R.string.range_24h),
     D7(R.string.range_7d),
@@ -41,18 +43,18 @@ class RecordListViewModel(
 
     data class UiState(
         val preset: RangePreset = RangePreset.D7,
-        val records: List<Record> = emptyList(),
+        val records: List<FetchedRecord> = emptyList(),
         val nextPageToken: String? = null,
         val loading: Boolean = false,
         val error: String? = null,
         val originFilter: String? = null,
     ) {
         val origins: List<String>
-            get() = records.map { it.metadata.dataOrigin.packageName }.distinct().sorted()
+            get() = records.map { it.record.metadata.dataOrigin.packageName }.distinct().sorted()
 
-        val visibleRecords: List<Record>
+        val visibleRecords: List<FetchedRecord>
             get() = originFilter?.let { origin ->
-                records.filter { it.metadata.dataOrigin.packageName == origin }
+                records.filter { it.record.metadata.dataOrigin.packageName == origin }
             } ?: records
     }
 
@@ -77,7 +79,9 @@ class RecordListViewModel(
         // A page token is only valid with the same time range as the first request, so pin it here.
         val range = _state.value.preset.toFilter(now())
         timeRange = range
-        _state.update { it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null) }
+        _state.update {
+            it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null)
+        }
         load(range, token = null)
     }
 
@@ -95,18 +99,22 @@ class RecordListViewModel(
             val result = catching { healthConnect.page(type, range, token = token) }
             // Drop results that arrive after cancellation, even if the reader ignored it.
             ensureActive()
-            _state.update { current ->
-                result.fold(
-                    onSuccess = { page ->
+            result.fold(
+                onSuccess = { page ->
+                    val fetchedAt = now()
+                    val fetchedRecords = page.records.map { FetchedRecord(it, fetchedAt) }
+                    _state.update { current ->
                         current.copy(
-                            records = if (token == null) page.records else current.records + page.records,
+                            records = if (token == null) fetchedRecords else current.records + fetchedRecords,
                             nextPageToken = page.nextPageToken,
                             loading = false,
                         )
-                    },
-                    onFailure = { current.copy(loading = false, error = it.summary()) },
-                )
-            }
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(loading = false, error = error.summary()) }
+                },
+            )
         }
     }
 }

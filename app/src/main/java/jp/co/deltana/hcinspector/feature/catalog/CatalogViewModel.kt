@@ -27,9 +27,12 @@ sealed interface ProbeResult {
     data class Error(val message: String) : ProbeResult
 }
 
+data class ProbeSnapshot(val result: ProbeResult, val probedAt: Instant)
+
 class CatalogViewModel(
     private val healthConnect: HealthConnect,
-    private val probeCache: MutableStateFlow<Map<RecordType, ProbeResult>>,
+    private val probeCache: MutableStateFlow<Map<RecordType, ProbeSnapshot>>,
+    private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
 
     data class UiState(
@@ -42,7 +45,7 @@ class CatalogViewModel(
     val state: StateFlow<UiState> = _state
 
     /** Backed by the app-wide [probeCache], so results survive navigation. */
-    val probeResults: StateFlow<Map<RecordType, ProbeResult>> = probeCache.asStateFlow()
+    val probeResults: StateFlow<Map<RecordType, ProbeSnapshot>> = probeCache.asStateFlow()
 
     init {
         probeAll(force = false)
@@ -60,7 +63,7 @@ class CatalogViewModel(
             val targets = RecordTypes.all.filter { info ->
                 if (force) return@filter true
                 val prev = cached[info] ?: return@filter true
-                val wasDenied = prev == ProbeResult.NoPermission
+                val wasDenied = prev.result == ProbeResult.NoPermission
                 val isDenied = info.readPermission !in granted
                 // Re-probe entries whose cached result no longer matches current permission state.
                 wasDenied != isDenied
@@ -72,7 +75,8 @@ class CatalogViewModel(
                 } else {
                     probe(info)
                 }
-                probeCache.update { it + (info to result) }
+                val snapshot = ProbeSnapshot(result, now())
+                probeCache.update { it + (info to snapshot) }
             }
             _state.value = UiState(probing = false)
         }

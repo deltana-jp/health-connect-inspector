@@ -1,7 +1,7 @@
 package jp.co.deltana.hcinspector.app
 
 import android.app.Application
-import jp.co.deltana.hcinspector.feature.catalog.ProbeResult
+import jp.co.deltana.hcinspector.feature.catalog.ProbeSnapshot
 import jp.co.deltana.hcinspector.healthconnect.AndroidHealthConnect
 import jp.co.deltana.hcinspector.healthconnect.HealthConnect
 import jp.co.deltana.hcinspector.healthconnect.HealthStatusStore
@@ -24,5 +24,5 @@ class AppContainer(application: Application) {
     val statusStore = HealthStatusStore(healthConnect, appScope)
 
     /** Catalog probe results, kept here so they survive navigation. */
-    val probeCache = MutableStateFlow<Map<RecordType, ProbeResult>>(emptyMap())
+    val probeCache = MutableStateFlow<Map<RecordType, ProbeSnapshot>>(emptyMap())
 }

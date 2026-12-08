@@ -12,33 +12,60 @@ import java.time.Instant
 /** Converts records and field trees to JSON / CSV / text for export and clipboard. */
 object RecordExport {
 
-    fun recordsToJson(typeName: String, records: List<Record>, exportedAt: Instant): String =
-        nodesToJson(typeName, records.map(FieldTree::dump), exportedAt)
+    data class FetchedRecordNodes(val nodes: List<FieldNode>, val fetchedAt: Instant)
 
-    fun recordsToCsv(records: List<Record>): String =
-        nodesToCsv(records.map(FieldTree::dump))
+    private const val FETCHED_AT = "fetchedAt"
 
-    fun nodesToJson(typeName: String, records: List<List<FieldNode>>, exportedAt: Instant): String =
-        Json.write(
-            linkedMapOf(
-                "recordType" to typeName,
-                "exportedAt" to exportedAt.toString(),
-                "count" to records.size,
-                "records" to records.map(::objectValue),
-            ),
-        )
+    fun recordsToJson(
+        typeName: String,
+        records: List<FetchedRecord>,
+        exportedAt: Instant,
+    ): String = nodesToJson(typeName, records.map(::dumpFetchedRecord), exportedAt)
+
+    fun recordsToCsv(records: List<FetchedRecord>): String =
+        nodesToCsv(records.map(::dumpFetchedRecord))
+
+    private fun dumpFetchedRecord(entry: FetchedRecord): FetchedRecordNodes =
+        FetchedRecordNodes(FieldTree.dump(entry.record), entry.fetchedAt)
+
+    fun nodesToJson(
+        typeName: String,
+        records: List<FetchedRecordNodes>,
+        exportedAt: Instant,
+    ): String = Json.write(
+        linkedMapOf(
+            "recordType" to typeName,
+            "exportedAt" to exportedAt.toString(),
+            "count" to records.size,
+            "records" to records.map { entry ->
+                objectValue(entry.nodes).apply {
+                    if (FETCHED_AT !in this) this[FETCHED_AT] = entry.fetchedAt.toString()
+                }
+            },
+        ),
+    )
 
     /**
      * One row per record. Top-level fields become columns, and metadata is flattened through its
      * nested objects into columns like `metadata.dataOrigin.packageName`. Any other list, map, or
      * object is written as compact JSON so it fits in one cell. Columns are the union across all
-     * records, in order of first appearance.
+     * records, in order of first appearance, with `fetchedAt` last.
      */
-    fun nodesToCsv(records: List<List<FieldNode>>): String {
+    fun nodesToCsv(records: List<FetchedRecordNodes>): String {
         if (records.isEmpty()) return ""
-        val rows = records.map(::flattenRecord)
-        val columns = LinkedHashSet<String>().apply { rows.forEach { addAll(it.keys) } }.toList()
-        return Csv.write(columns, rows.map { row -> columns.map { row[it].orEmpty() } })
+        val rows = records.map { entry ->
+            flattenRecord(entry.nodes).apply {
+                getOrPut(FETCHED_AT) { entry.fetchedAt.toString() }
+            }
+        }
+        val columns = LinkedHashSet<String>().apply {
+            rows.forEach { addAll(it.keys) }
+            remove(FETCHED_AT)
+            add(FETCHED_AT)
+        }.toList()
+        return Csv.write(columns, rows.map { row ->
+            columns.map { column -> row[column].orEmpty() }
+        })
     }
 
     fun recordToJson(record: Record): String = Json.write(objectValue(FieldTree.dump(record)))
@@ -61,7 +88,7 @@ object RecordExport {
         is FieldNode.Leaf, is FieldNode.Unreadable -> node.displayValue().orEmpty()
     }
 
-    private fun objectValue(nodes: List<FieldNode>): Map<String, Any?> =
+    private fun objectValue(nodes: List<FieldNode>): MutableMap<String, Any?> =
         nodes.associateTo(LinkedHashMap()) { it.name to nodeValue(it) }
 
     private fun nodeValue(node: FieldNode): Any? = when (node) {
@@ -73,7 +100,7 @@ object RecordExport {
         }
     }
 
-    private fun flattenRecord(nodes: List<FieldNode>): Map<String, String> {
+    private fun flattenRecord(nodes: List<FieldNode>): MutableMap<String, String> {
         val row = LinkedHashMap<String, String>()
         fun flattenObject(prefix: String, node: FieldNode.Branch) {
             for (child in node.children) {

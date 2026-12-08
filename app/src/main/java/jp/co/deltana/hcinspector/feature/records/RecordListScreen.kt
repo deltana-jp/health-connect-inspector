@@ -176,8 +176,8 @@ fun RecordListScreen(
                 }
             }
 
-            items(state.visibleRecords, key = { it.metadata.id }) { record ->
-                RecordCard(record, copy = copy)
+            items(state.visibleRecords, key = { it.record.metadata.id }) { entry ->
+                RecordCard(entry.record, copy = copy)
             }
 
             if (state.nextPageToken != null) {

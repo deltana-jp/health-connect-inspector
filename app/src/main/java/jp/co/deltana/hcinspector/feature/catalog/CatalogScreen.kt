@@ -66,9 +66,12 @@ fun CatalogScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val copy = rememberCopyAction(snackbarHostState, sensitive = true)
     val exporter = rememberExporter("catalog", snackbarHostState) { format ->
-        val snapshot = results.toMap()
+        val snapshot = results
         val exportedAt = Instant.now()
-        val entries = RecordTypes.all.map { CatalogEntry(it, snapshot[it]) }
+        val entries = RecordTypes.all.map { info ->
+            val probe = snapshot[info]
+            CatalogEntry(info, probe?.result, probe?.probedAt)
+        }
         return@rememberExporter {
             when (format) {
                 ExportFormat.JSON -> CatalogExport.catalogToJson(entries, exportedAt)
@@ -114,7 +117,7 @@ fun CatalogScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "summary") {
-                SummaryBar(results.values, total = RecordTypes.all.size)
+                SummaryBar(results.values.map { it.result }, total = RecordTypes.all.size)
             }
             if (state.probing) {
                 item(key = "progress") {
@@ -151,7 +154,7 @@ fun CatalogScreen(
                     )
                 }
                 items(infos, key = { it.displayName }) { info ->
-                    val probe = results[info]
+                    val probe = results[info]?.result
                     TypeCard(
                         info = info,
                         probe = probe,
