@@ -75,12 +75,14 @@ fun RecordListScreen(
     // Export only the records currently shown (already loaded, with the source app filter applied).
     val typeName = viewModel.type.displayName
     val exporter = rememberExporter(typeName, snackbarHostState) { format ->
-        val snapshot = state.visibleRecords.toList()
+        val current = state
+        val snapshot = current.visibleRecords.toList()
+        val fetchedAt = current.fetchedAt
         val exportedAt = Instant.now()
         return@rememberExporter {
             when (format) {
-                ExportFormat.JSON -> RecordExport.recordsToJson(typeName, snapshot, exportedAt)
-                ExportFormat.CSV -> RecordExport.recordsToCsv(snapshot)
+                ExportFormat.JSON -> RecordExport.recordsToJson(typeName, snapshot, exportedAt, fetchedAt)
+                ExportFormat.CSV -> RecordExport.recordsToCsv(snapshot, fetchedAt)
             }
         }
     }

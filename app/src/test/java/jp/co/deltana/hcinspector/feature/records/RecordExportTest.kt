@@ -14,6 +14,7 @@ import java.time.ZoneOffset
 class RecordExportTest {
 
     private val exportedAt: Instant = Instant.parse("2026-12-02T10:55:00Z")
+    private val fetchedAt: Instant = Instant.parse("2026-12-02T10:50:00Z")
     private val start: Instant = Instant.parse("2026-12-01T09:00:00Z")
     private val end: Instant = Instant.parse("2026-12-01T09:30:00Z")
 
@@ -56,11 +57,12 @@ class RecordExportTest {
             FieldNode.Branch("emptyMap", "EmptyMap", Kind.MAP, emptyList()),
             FieldNode.Unreadable("broken", "IllegalStateException"),
         )
-        val json = RecordExport.nodesToJson("Test", listOf(nodes), exportedAt)
+        val json = RecordExport.nodesToJson("Test", listOf(nodes), exportedAt, fetchedAt)
         val expected = """
             {
               "recordType": "Test",
               "exportedAt": "2026-12-02T10:55:00Z",
+              "fetchedAt": "2026-12-02T10:50:00Z",
               "count": 1,
               "records": [
                 {
@@ -92,6 +94,7 @@ class RecordExportTest {
             {
               "recordType": "Steps",
               "exportedAt": "2026-12-02T10:55:00Z",
+              "fetchedAt": null,
               "count": 0,
               "records": []
             }
@@ -101,8 +104,9 @@ class RecordExportTest {
 
     @Test
     fun `JSON export includes nested record metadata`() {
-        val json = RecordExport.recordsToJson("Steps", listOf(steps(1234)), exportedAt)
+        val json = RecordExport.recordsToJson("Steps", listOf(steps(1234)), exportedAt, fetchedAt)
 
+        assertTrue(json, json.contains("\"fetchedAt\": \"$fetchedAt\""))
         assertTrue(json, json.contains("\"count\": 1234"))
         assertTrue(json, json.contains("\"startTime\": \"2026-12-01T09:00:00Z\""))
         assertTrue(json, json.contains("\"metadata\": {"))
@@ -160,13 +164,27 @@ class RecordExportTest {
     }
 
     @Test
+    fun `CSV preserves existing fetchedAt cells and fills rows without the field`() {
+        val rows = listOf(
+            listOf(leaf("count", "10")),
+            listOf(leaf("count", "20"), leaf("fetchedAt", "record value")),
+            listOf(leaf("count", "30"), FieldNode.Leaf("fetchedAt", null, null)),
+        )
+
+        assertEquals(
+            "count,fetchedAt\r\n10,$fetchedAt\r\n20,record value\r\n30,\r\n",
+            RecordExport.nodesToCsv(rows, fetchedAt),
+        )
+    }
+
+    @Test
     fun `CSV export returns an empty string when there are no records`() {
-        assertEquals("", RecordExport.recordsToCsv(emptyList()))
+        assertEquals("", RecordExport.recordsToCsv(emptyList(), fetchedAt))
     }
 
     @Test
     fun `CSV export includes a header and one row per record`() {
-        val csv = RecordExport.recordsToCsv(listOf(steps(100), steps(200)))
+        val csv = RecordExport.recordsToCsv(listOf(steps(100), steps(200)), fetchedAt)
         val lines = csv.removeSuffix("\r\n").split("\r\n")
 
         assertEquals(3, lines.size)
@@ -174,9 +192,11 @@ class RecordExportTest {
         assertTrue(header.toString(), "count" in header)
         assertTrue(header.toString(), "metadata.dataOrigin.packageName" in header)
         assertTrue(header.toString(), header.none { it == "metadata" })
+        assertEquals("fetchedAt", header.last())
         val countIndex = header.indexOf("count")
         assertEquals("100", lines[1].split(",")[countIndex])
         assertEquals("200", lines[2].split(",")[countIndex])
+        assertEquals(listOf(fetchedAt.toString(), fetchedAt.toString()), lines.drop(1).map { it.substringAfterLast(",") })
     }
 
     @Test

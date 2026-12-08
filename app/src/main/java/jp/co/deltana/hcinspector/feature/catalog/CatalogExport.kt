@@ -9,6 +9,7 @@ import java.time.Instant
 data class CatalogEntry(
     val info: RecordType,
     val result: ProbeResult?,
+    val probedAt: Instant? = null,
 )
 
 /** Converts catalog probe results to JSON / CSV. */
@@ -35,6 +36,7 @@ object CatalogExport {
                         "experimental" to entry.info.isExperimental,
                         "readPermission" to entry.info.readPermission,
                         "status" to statusOf(result),
+                        "probedAt" to entry.probedAt?.toString(),
                         "latestTime" to (result as? ProbeResult.HasData)?.latestTime?.toString(),
                         "latestOrigin" to (result as? ProbeResult.HasData)?.latestOrigin,
                         "error" to (result as? ProbeResult.Error)?.message,
@@ -47,7 +49,7 @@ object CatalogExport {
     fun catalogToCsv(entries: List<CatalogEntry>): String = Csv.write(
         listOf(
             "recordType", "category", "experimental", "readPermission",
-            "status", "latestTime", "latestOrigin", "error",
+            "status", "probedAt", "latestTime", "latestOrigin", "error",
         ),
         entries.map { entry ->
             val result = entry.result
@@ -57,6 +59,7 @@ object CatalogExport {
                 entry.info.isExperimental.toString(),
                 entry.info.readPermission,
                 statusOf(result),
+                entry.probedAt?.toString().orEmpty(),
                 (result as? ProbeResult.HasData)?.latestTime?.toString().orEmpty(),
                 (result as? ProbeResult.HasData)?.latestOrigin.orEmpty(),
                 (result as? ProbeResult.Error)?.message.orEmpty(),

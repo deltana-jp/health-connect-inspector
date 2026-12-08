@@ -137,7 +137,8 @@ class RecordListViewModelTest {
     @Test
     fun `changing the range cancels the old request and ignores its late result`() = runTest(dispatcher) {
         val healthConnect = FakeHealthConnect()
-        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { now }
+        var current = now
+        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { current }
         runCurrent()
 
         vm.setPreset(RangePreset.D30)
@@ -145,13 +146,17 @@ class RecordListViewModelTest {
         assertTrue(healthConnect.requests[0].job.isCancelled)
 
         val expected = record(30)
+        val fetchedAt = now.plusSeconds(5)
+        current = fetchedAt
         healthConnect.requests[1].complete(expected)
         runCurrent()
+        current = now.plusSeconds(10)
         healthConnect.requests[0].complete(record(7))
         runCurrent()
 
         assertEquals(RangePreset.D30, vm.state.value.preset)
         assertEquals(listOf(expected), vm.state.value.records)
+        assertEquals(fetchedAt, vm.state.value.fetchedAt)
         assertFalse(vm.state.value.loading)
     }
 
@@ -161,9 +166,13 @@ class RecordListViewModelTest {
         var current = now
         val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { current }
         runCurrent()
+        assertNull(vm.state.value.fetchedAt)
         val first = record(1)
+        val firstFetchedAt = now.plusSeconds(5)
+        current = firstFetchedAt
         healthConnect.requests[0].complete(first, next = "page2")
         runCurrent()
+        assertEquals(firstFetchedAt, vm.state.value.fetchedAt)
 
         current = now.plusSeconds(3600)
         vm.loadMore()
@@ -172,13 +181,17 @@ class RecordListViewModelTest {
         assertEquals(2, healthConnect.requests.size)
         assertSame(healthConnect.requests[0].range, healthConnect.requests[1].range)
         assertEquals("page2", healthConnect.requests[1].token)
+        assertEquals(firstFetchedAt, vm.state.value.fetchedAt)
 
         val second = record(2)
+        val secondFetchedAt = current.plusSeconds(5)
+        current = secondFetchedAt
         healthConnect.requests[1].complete(second)
         runCurrent()
 
         assertEquals(listOf(first, second), vm.state.value.records)
         assertNull(vm.state.value.nextPageToken)
+        assertEquals(secondFetchedAt, vm.state.value.fetchedAt)
     }
 
     @Test
@@ -192,6 +205,7 @@ class RecordListViewModelTest {
         runCurrent()
 
         vm.setPreset(RangePreset.H24)
+        assertNull(vm.state.value.fetchedAt)
         runCurrent()
         healthConnect.requests[1].continuation.resumeWithException(IllegalStateException("Previous page request failed"))
         runCurrent()
@@ -199,6 +213,7 @@ class RecordListViewModelTest {
         assertTrue(vm.state.value.loading)
         assertNull(vm.state.value.error)
         assertTrue(vm.state.value.records.isEmpty())
+        assertNull(vm.state.value.fetchedAt)
 
         val expected = record(24)
         healthConnect.requests[2].complete(expected)
@@ -209,17 +224,20 @@ class RecordListViewModelTest {
     @Test
     fun `a failed page request can be retried with the same token`() = runTest(dispatcher) {
         val healthConnect = FakeHealthConnect()
-        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { now }
+        var current = now
+        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { current }
         runCurrent()
         healthConnect.requests[0].complete(record(1), next = "page2")
         runCurrent()
         vm.loadMore()
         runCurrent()
+        current = now.plusSeconds(5)
         healthConnect.requests[1].continuation.resumeWithException(IllegalStateException("Page request failed"))
         runCurrent()
 
         assertFalse(vm.state.value.loading)
         assertNotNull(vm.state.value.error)
+        assertEquals(now, vm.state.value.fetchedAt)
 
         vm.loadMore()
         runCurrent()
@@ -229,5 +247,25 @@ class RecordListViewModelTest {
 
         assertEquals(2, vm.state.value.records.size)
         assertNull(vm.state.value.error)
+        assertEquals(current, vm.state.value.fetchedAt)
+    }
+
+    @Test
+    fun `refresh clears the fetch time even if the first page fails`() = runTest(dispatcher) {
+        val healthConnect = FakeHealthConnect()
+        val vm = RecordListViewModel(RecordTypes.find("Steps")!!, healthConnect) { now }
+        runCurrent()
+        healthConnect.requests[0].complete()
+        runCurrent()
+        assertEquals(now, vm.state.value.fetchedAt)
+
+        vm.loadFirst()
+        assertNull(vm.state.value.fetchedAt)
+        runCurrent()
+        healthConnect.requests[1].continuation.resumeWithException(IllegalStateException("Refresh failed"))
+        runCurrent()
+
+        assertNotNull(vm.state.value.error)
+        assertNull(vm.state.value.fetchedAt)
     }
 }

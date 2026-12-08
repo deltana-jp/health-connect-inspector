@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
@@ -29,6 +30,7 @@ class CatalogViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val steps = RecordTypes.find("Steps")!!
     private val latestTime = Instant.parse("2026-12-01T09:30:00Z")
+    private val probedAt = Instant.parse("2026-12-02T10:50:00Z")
     private val latestSteps = StepsRecord(
         startTime = latestTime.minusSeconds(60),
         startZoneOffset = null,
@@ -38,7 +40,7 @@ class CatalogViewModelTest {
         metadata = Metadata.manualEntry(),
     )
     private val hasSteps = ProbeResult.HasData(latestTime, latestSteps.metadata.dataOrigin.packageName)
-    private val cache = MutableStateFlow<Map<RecordType, ProbeResult>>(emptyMap())
+    private val cache = MutableStateFlow<Map<RecordType, ProbeSnapshot>>(emptyMap())
 
     @Before
     fun setUp() {
@@ -58,29 +60,39 @@ class CatalogViewModelTest {
             permissions = setOf(steps.readPermission, distance.readPermission),
             records = mapOf(steps to latestSteps),
         )
-        val viewModel = CatalogViewModel(healthConnect, cache)
+        var nextProbeTime = probedAt
+        val viewModel = CatalogViewModel(healthConnect, cache) {
+            nextProbeTime.also { nextProbeTime = it.plusSeconds(1) }
+        }
         runCurrent()
 
         val results = viewModel.probeResults.value
-        assertEquals(ProbeResult.NoPermission, results[weight])
-        assertEquals(ProbeResult.Empty, results[distance])
-        assertEquals(hasSteps, results[steps])
+        assertEquals(ProbeResult.NoPermission, results[weight]?.result)
+        assertEquals(ProbeResult.Empty, results[distance]?.result)
+        assertEquals(hasSteps, results[steps]?.result)
+        assertEquals(
+            RecordTypes.all.mapIndexed { index, type -> type to probedAt.plusSeconds(index.toLong()) }.toMap(),
+            results.mapValues { it.value.probedAt },
+        )
     }
 
     @Test
     fun `reopening the catalog probes a record type after permission is granted`() = runTest(dispatcher) {
         val stepsPermissionTypes = RecordTypes.all.filter { it.readPermission == steps.readPermission }
         val healthConnect = FakeHealthConnect(records = mapOf(steps to latestSteps))
-        val firstViewModel = CatalogViewModel(healthConnect, cache)
+        val firstViewModel = CatalogViewModel(healthConnect, cache) { probedAt }
         runCurrent()
-        assertEquals(ProbeResult.NoPermission, firstViewModel.probeResults.value[steps])
+        assertEquals(ProbeSnapshot(ProbeResult.NoPermission, probedAt), firstViewModel.probeResults.value[steps])
         assertEquals(emptyList<RecordType>(), healthConnect.latestRequests)
 
         healthConnect.permissions = setOf(steps.readPermission)
-        val reopenedViewModel = CatalogViewModel(healthConnect, cache)
+        val reprobedAt = probedAt.plusSeconds(60)
+        val reopenedViewModel = CatalogViewModel(healthConnect, cache) { reprobedAt }
         runCurrent()
 
-        assertEquals(hasSteps, reopenedViewModel.probeResults.value[steps])
+        assertEquals(ProbeSnapshot(hasSteps, reprobedAt), reopenedViewModel.probeResults.value[steps])
+        val weight = RecordTypes.find("Weight")!!
+        assertEquals(ProbeSnapshot(ProbeResult.NoPermission, probedAt), reopenedViewModel.probeResults.value[weight])
         assertEquals(stepsPermissionTypes, healthConnect.latestRequests)
     }
 
@@ -91,16 +103,33 @@ class CatalogViewModelTest {
             permissions = setOf(steps.readPermission),
             records = mapOf(steps to latestSteps),
         )
-        val firstViewModel = CatalogViewModel(healthConnect, cache)
+        val firstViewModel = CatalogViewModel(healthConnect, cache) { probedAt }
         runCurrent()
-        assertEquals(hasSteps, firstViewModel.probeResults.value[steps])
+        assertEquals(ProbeSnapshot(hasSteps, probedAt), firstViewModel.probeResults.value[steps])
 
         healthConnect.permissions = emptySet()
-        val reopenedViewModel = CatalogViewModel(healthConnect, cache)
+        val reprobedAt = probedAt.plusSeconds(60)
+        val reopenedViewModel = CatalogViewModel(healthConnect, cache) { reprobedAt }
         runCurrent()
 
-        assertEquals(ProbeResult.NoPermission, reopenedViewModel.probeResults.value[steps])
+        assertEquals(ProbeSnapshot(ProbeResult.NoPermission, reprobedAt), reopenedViewModel.probeResults.value[steps])
         assertEquals(stepsPermissionTypes, healthConnect.latestRequests)
+    }
+
+    @Test
+    fun `a forced probe refreshes timestamps even when results are unchanged`() = runTest(dispatcher) {
+        val healthConnect = FakeHealthConnect(records = emptyMap())
+        var current = probedAt
+        val viewModel = CatalogViewModel(healthConnect, cache) { current }
+        runCurrent()
+        val before = viewModel.probeResults.value
+
+        current = probedAt.plusSeconds(60)
+        viewModel.probeAll(force = true)
+        runCurrent()
+
+        assertEquals(before.mapValues { it.value.copy(probedAt = current) }, viewModel.probeResults.value)
+        assertTrue(healthConnect.latestRequests.isEmpty())
     }
 
     private class FakeHealthConnect(

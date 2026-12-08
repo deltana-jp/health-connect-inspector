@@ -12,21 +12,30 @@ import java.time.Instant
 /** Converts records and field trees to JSON / CSV / text for export and clipboard. */
 object RecordExport {
 
-    fun recordsToJson(typeName: String, records: List<Record>, exportedAt: Instant): String =
-        nodesToJson(typeName, records.map(FieldTree::dump), exportedAt)
+    fun recordsToJson(
+        typeName: String,
+        records: List<Record>,
+        exportedAt: Instant,
+        fetchedAt: Instant? = null,
+    ): String = nodesToJson(typeName, records.map(FieldTree::dump), exportedAt, fetchedAt)
 
-    fun recordsToCsv(records: List<Record>): String =
-        nodesToCsv(records.map(FieldTree::dump))
+    fun recordsToCsv(records: List<Record>, fetchedAt: Instant? = null): String =
+        nodesToCsv(records.map(FieldTree::dump), fetchedAt)
 
-    fun nodesToJson(typeName: String, records: List<List<FieldNode>>, exportedAt: Instant): String =
-        Json.write(
-            linkedMapOf(
-                "recordType" to typeName,
-                "exportedAt" to exportedAt.toString(),
-                "count" to records.size,
-                "records" to records.map(::objectValue),
-            ),
-        )
+    fun nodesToJson(
+        typeName: String,
+        records: List<List<FieldNode>>,
+        exportedAt: Instant,
+        fetchedAt: Instant? = null,
+    ): String = Json.write(
+        linkedMapOf(
+            "recordType" to typeName,
+            "exportedAt" to exportedAt.toString(),
+            "fetchedAt" to fetchedAt?.toString(),
+            "count" to records.size,
+            "records" to records.map(::objectValue),
+        ),
+    )
 
     /**
      * One row per record. Top-level fields become columns, and metadata is flattened through its
@@ -34,11 +43,19 @@ object RecordExport {
      * object is written as compact JSON so it fits in one cell. Columns are the union across all
      * records, in order of first appearance.
      */
-    fun nodesToCsv(records: List<List<FieldNode>>): String {
+    fun nodesToCsv(records: List<List<FieldNode>>, fetchedAt: Instant? = null): String {
         if (records.isEmpty()) return ""
         val rows = records.map(::flattenRecord)
-        val columns = LinkedHashSet<String>().apply { rows.forEach { addAll(it.keys) } }.toList()
-        return Csv.write(columns, rows.map { row -> columns.map { row[it].orEmpty() } })
+        val timestamp = fetchedAt?.toString()
+        val columns = LinkedHashSet<String>().apply {
+            rows.forEach { addAll(it.keys) }
+            if (timestamp != null) add("fetchedAt")
+        }.toList()
+        return Csv.write(columns, rows.map { row ->
+            columns.map { column ->
+                row[column] ?: if (column == "fetchedAt") timestamp.orEmpty() else ""
+            }
+        })
     }
 
     fun recordToJson(record: Record): String = Json.write(objectValue(FieldTree.dump(record)))

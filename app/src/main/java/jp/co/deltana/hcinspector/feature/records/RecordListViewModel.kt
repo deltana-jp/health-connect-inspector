@@ -46,6 +46,7 @@ class RecordListViewModel(
         val loading: Boolean = false,
         val error: String? = null,
         val originFilter: String? = null,
+        val fetchedAt: Instant? = null,
     ) {
         val origins: List<String>
             get() = records.map { it.metadata.dataOrigin.packageName }.distinct().sorted()
@@ -77,7 +78,9 @@ class RecordListViewModel(
         // A page token is only valid with the same time range as the first request, so pin it here.
         val range = _state.value.preset.toFilter(now())
         timeRange = range
-        _state.update { it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null) }
+        _state.update {
+            it.copy(records = emptyList(), nextPageToken = null, loading = true, error = null, fetchedAt = null)
+        }
         load(range, token = null)
     }
 
@@ -95,18 +98,22 @@ class RecordListViewModel(
             val result = catching { healthConnect.page(type, range, token = token) }
             // Drop results that arrive after cancellation, even if the reader ignored it.
             ensureActive()
-            _state.update { current ->
-                result.fold(
-                    onSuccess = { page ->
+            result.fold(
+                onSuccess = { page ->
+                    val fetchedAt = now()
+                    _state.update { current ->
                         current.copy(
                             records = if (token == null) page.records else current.records + page.records,
                             nextPageToken = page.nextPageToken,
                             loading = false,
+                            fetchedAt = fetchedAt,
                         )
-                    },
-                    onFailure = { current.copy(loading = false, error = it.summary()) },
-                )
-            }
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(loading = false, error = error.summary()) }
+                },
+            )
         }
     }
 }
